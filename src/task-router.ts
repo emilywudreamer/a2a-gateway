@@ -5,6 +5,7 @@ import { taskStore } from "./task-store";
 import { executeTask } from "./executor";
 import { audit } from "./audit";
 import { loadConfig } from "./config";
+import { relayTask, resolveAgentUrl } from "./relay";
 
 const config = loadConfig();
 
@@ -14,9 +15,33 @@ export function taskRouter(): Router {
   // Run periodic cleanup
   setInterval(() => taskStore.cleanup(), 3600_000);
 
-  /** POST /a2a/tasks/send — synchronous task execution */
+  /** POST /a2a/tasks/send — synchronous task execution with auto-routing */
   router.post("/a2a/tasks/send", async (req: Request, res: Response) => {
     try {
+      const { receiver } = req.body || {};
+
+      // If receiver is specified and not local, relay to remote agent
+      if (receiver?.name && receiver.name !== config.agentName) {
+        const targetUrl = receiver.url || resolveAgentUrl(receiver.name);
+        if (!targetUrl) {
+          res.status(404).json({ error: `Unknown remote agent: ${receiver.name}` });
+          return;
+        }
+
+        audit({
+          action: "task.relay",
+          sender: req.body.sender?.name || "unknown",
+          receiver: receiver.name,
+          taskId: "pending",
+          status: `relaying to ${targetUrl}`,
+        });
+
+        const result = await relayTask(targetUrl, req.body);
+        res.json(result);
+        return;
+      }
+
+      // Local execution
       const task = createTaskFromRequest(req);
       audit({ action: "task.send", sender: task.sender.name, receiver: task.receiver.name, taskId: task.id, status: "submitted" });
 
