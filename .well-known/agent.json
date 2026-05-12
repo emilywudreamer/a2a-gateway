@@ -1,0 +1,16 @@
+{
+  "name": "厉飞雨",
+  "description": "Emily 的全能 AI 助手",
+  "url": "http://localhost:3004",
+  "version": "0.1.0",
+  "capabilities": {
+    "skills": [],
+    "tools": ["exec", "read", "write", "message", "tavily_search"],
+    "streaming": false
+  },
+  "authentication": {
+    "schemes": ["bearer"]
+  },
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain"]
+}
